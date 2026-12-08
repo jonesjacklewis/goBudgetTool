@@ -1,6 +1,10 @@
 package money
 
-import "testing"
+import (
+	"fmt"
+	"sync"
+	"testing"
+)
 
 // mustGBP builds a GBP amount from a number of pence, and panics if the creation fails.
 func mustGBP(pence int64) Money {
@@ -202,4 +206,26 @@ func TestSub(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestStringConcurrent tests the concurrency safety of the String method of Money.
+// Mainly useful when run with the race detector enabled.
+func TestStringConcurrent(t *testing.T) {
+	const goroutines = 100
+	wg := sync.WaitGroup{}
+
+	wg.Add(goroutines)
+
+	for i := range goroutines {
+		go func() {
+			defer wg.Done()
+			m := mustGBP(int64(i))
+			expected := fmt.Sprintf("£0.%02d", i)
+			got := m.String()
+			if got != expected {
+				t.Errorf("got %q, want %q", got, expected)
+			}
+		}()
+	}
+	wg.Wait()
 }

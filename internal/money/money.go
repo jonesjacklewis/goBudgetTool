@@ -16,7 +16,10 @@ type Money struct {
 	currencyCode    string
 }
 
-var acceptedCurrencies = []string{"GBP", "USD"}
+var (
+	acceptedCurrencies = []string{"GBP", "USD"}
+	printer            = message.NewPrinter(language.English) // safe for concurrent use as Sprint sets a new printer for each call
+)
 
 // New creates a new Money instance with the given value in minor units and currency code.
 // It returns an error if the currency is not supported.
@@ -123,14 +126,12 @@ func (m Money) String() string {
 		absValue = -absValue
 	}
 
-	p := message.NewPrinter(language.English)
-
 	minorUnit := absValue % 100
 
 	absValue /= 100
 
 	minorUnitString := fmt.Sprintf("%02d", minorUnit)
-	majorString := p.Sprint(absValue)
+	majorString := printer.Sprint(absValue)
 
 	var sb strings.Builder
 

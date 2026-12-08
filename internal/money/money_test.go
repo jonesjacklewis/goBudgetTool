@@ -2,9 +2,59 @@ package money
 
 import "testing"
 
-// gbp builds a GBP amount from a number of pence, to keep the tables short.
-func gbp(pence int64) Money {
-	return Money{ValueMinorUnits: pence, CurrencyCode: "GBP"}
+// mustGBP builds a GBP amount from a number of pence, and panics if the creation fails.
+func mustGBP(pence int64) Money {
+	value, err := New(pence, "GBP")
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
+// mustUSD builds a USD amount from a number of cents, and panics if the creation fails.
+func mustUSD(cents int64) Money {
+	value, err := New(cents, "USD")
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
+func TestNew(t *testing.T) {
+	tests := []struct {
+		name           string
+		inputMinorUnit int64
+		inputCurrency  string
+		want           Money
+		wantErr        bool
+	}{
+		{name: "valid GBP", inputMinorUnit: 100, inputCurrency: "GBP", want: Money{valueMinorUnits: 100, currencyCode: "GBP"}},
+		{name: "valid USD", inputMinorUnit: 100, inputCurrency: "USD", want: Money{valueMinorUnits: 100, currencyCode: "USD"}},
+		{name: "invalid currency", inputMinorUnit: 100, inputCurrency: "EUR", wantErr: true},
+		{name: "lowercase currency", inputMinorUnit: 100, inputCurrency: "gbp", want: Money{valueMinorUnits: 100, currencyCode: "GBP"}},
+		{name: "empty currency", inputMinorUnit: 100, inputCurrency: "", wantErr: true},
+	}
+
+	for _, tt := range tests {
+
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := New(tt.inputMinorUnit, tt.inputCurrency)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("New(%d, %q) error = nil, want an error", tt.inputMinorUnit, tt.inputCurrency)
+				}
+				return
+			}
+
+			if got != tt.want {
+				t.Errorf("New(%d, %q) = %+v, want %+v", tt.inputMinorUnit, tt.inputCurrency, got, tt.want)
+			}
+
+		})
+
+	}
+
 }
 
 func TestParse(t *testing.T) {
@@ -14,14 +64,14 @@ func TestParse(t *testing.T) {
 		want    Money
 		wantErr bool
 	}{
-		{name: "pounds and pence", input: "12.34", want: gbp(1234)},
-		{name: "pounds and pence, odd pence", input: "12.35", want: gbp(1235)},
-		{name: "negative pence only", input: "-0.05", want: gbp(-5)},
-		{name: "no pence", input: "12", want: gbp(1200)},
-		{name: "one digit of pence", input: "12.3", want: gbp(1230)},
-		{name: "comma separator", input: "1,000", want: gbp(100000)},
-		{name: "pound sign", input: "£1", want: gbp(100)},
-		{name: "pound sign and comma", input: "£1,234.56", want: gbp(123456)},
+		{name: "pounds and pence", input: "12.34", want: mustGBP(1234)},
+		{name: "pounds and pence, odd pence", input: "12.35", want: mustGBP(1235)},
+		{name: "negative pence only", input: "-0.05", want: mustGBP(-5)},
+		{name: "no pence", input: "12", want: mustGBP(1200)},
+		{name: "one digit of pence", input: "12.3", want: mustGBP(1230)},
+		{name: "comma separator", input: "1,000", want: mustGBP(100000)},
+		{name: "pound sign", input: "£1", want: mustGBP(100)},
+		{name: "pound sign and comma", input: "£1,234.56", want: mustGBP(123456)},
 
 		{name: "empty string", input: "", wantErr: true},
 		{name: "letters", input: "abc", wantErr: true},
@@ -58,10 +108,13 @@ func TestString(t *testing.T) {
 		money Money
 		want  string
 	}{
-		{name: "pounds and pence", money: gbp(1234), want: "£12.34"},
-		{name: "pounds and pence, odd pence", money: gbp(1235), want: "£12.35"},
-		{name: "negative pence only", money: gbp(-5), want: "-£0.05"},
-		{name: "thousands separator", money: gbp(123456), want: "£1,234.56"},
+		{name: "pounds and pence", money: mustGBP(1234), want: "£12.34"},
+		{name: "pounds and pence, odd pence", money: mustGBP(1235), want: "£12.35"},
+		{name: "negative pence only", money: mustGBP(-5), want: "-£0.05"},
+		{name: "thousands separator", money: mustGBP(123456), want: "£1,234.56"},
+		{name: "positive dollars", money: mustUSD(100011), want: "$1,000.11"},
+		{name: "negative dollars", money: mustUSD(-100011), want: "-$1,000.11"},
+		{name: "default currency", money: Money{valueMinorUnits: 1234, currencyCode: "EUR"}, want: "¤12.34"},
 	}
 
 	for _, tt := range tests {
@@ -80,11 +133,11 @@ func TestAdd(t *testing.T) {
 		want    Money
 		wantErr bool
 	}{
-		{name: "same currency", a: gbp(100), b: gbp(200), want: gbp(300)},
+		{name: "same currency", a: mustGBP(100), b: mustGBP(200), want: mustGBP(300)},
 		{
 			name:    "mismatched currency",
-			a:       gbp(100),
-			b:       Money{ValueMinorUnits: 200, CurrencyCode: "USD"},
+			a:       mustGBP(100),
+			b:       mustUSD(200),
 			wantErr: true,
 		},
 	}
@@ -119,11 +172,11 @@ func TestSub(t *testing.T) {
 		want    Money
 		wantErr bool
 	}{
-		{name: "result goes negative", a: gbp(100), b: gbp(200), want: gbp(-100)},
+		{name: "result goes negative", a: mustGBP(100), b: mustGBP(200), want: mustGBP(-100)},
 		{
 			name:    "mismatched currency",
-			a:       gbp(100),
-			b:       Money{ValueMinorUnits: 200, CurrencyCode: "USD"},
+			a:       mustGBP(100),
+			b:       mustUSD(200),
 			wantErr: true,
 		},
 	}

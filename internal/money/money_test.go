@@ -21,7 +21,7 @@ func TestParse(t *testing.T) {
 		{name: "one digit of pence", input: "12.3", want: gbp(1230)},
 		{name: "comma separator", input: "1,000", want: gbp(100000)},
 		{name: "pound sign", input: "£1", want: gbp(100)},
-		{name: "pound sign and comma", input: "£1,000", want: gbp(100000)},
+		{name: "pound sign and comma", input: "£1,234.56", want: gbp(123456)},
 
 		{name: "empty string", input: "", wantErr: true},
 		{name: "letters", input: "abc", wantErr: true},

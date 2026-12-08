@@ -7,7 +7,7 @@ At this stage, the app is in a skeleton format, and simply runs as a "Hello Worl
 To run:
 
 ```bash
-go run ./budget/main.go
+go run ./cmd/budget
 ```
 
 To test:

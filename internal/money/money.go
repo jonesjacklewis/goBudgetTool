@@ -2,7 +2,6 @@ package money
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
@@ -13,13 +12,6 @@ import (
 type Money struct {
 	ValueMinorUnits int64  `json:"value_minor_units"`
 	CurrencyCode    string `json:"currency_code"`
-}
-
-func isWhole(x float64) bool {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return false
-	}
-	return math.Trunc(x) == x
 }
 
 func isDigits(s string) bool {
@@ -97,23 +89,35 @@ func Parse(amount string) (*Money, error) {
 }
 
 func (m Money) String() string {
-
 	isNegative := m.ValueMinorUnits < 0
+	absValue := m.ValueMinorUnits
 
-	absValue := math.Abs(float64(m.ValueMinorUnits))
-
-	floatAmountMinor := float64(absValue)
-	floatAmountMajor := floatAmountMinor / float64(100)
+	if isNegative {
+		absValue = -absValue
+	}
 
 	p := message.NewPrinter(language.English)
 
-	stringAmount := p.Sprint(floatAmountMajor)
+	pence := absValue % 100
+
+	absValue /= 100
+
+	penceString := fmt.Sprintf("%02d", pence)
+	poundString := p.Sprint(absValue)
+
+	var sb strings.Builder
 
 	if isNegative {
-		return "-£" + stringAmount
+		sb.WriteString("-£")
+	} else {
+		sb.WriteString("£")
 	}
 
-	return "£" + stringAmount
+	sb.WriteString(poundString)
+	sb.WriteString(".")
+	sb.WriteString(penceString)
+
+	return sb.String()
 }
 
 func (m Money) Add(other Money) (*Money, error) {

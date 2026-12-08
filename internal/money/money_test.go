@@ -1,459 +1,164 @@
 package money
 
-import (
-	"testing"
-)
+import "testing"
 
-func TestParse_12Point34IsReturnedAs1234GBP(t *testing.T) {
-	input := "12.34"
-	expect := Money{
-		ValueMinorUnits: 1234,
-		CurrencyCode:    "GBP",
+// gbp builds a GBP amount from a number of pence, to keep the tables short.
+func gbp(pence int64) Money {
+	return Money{ValueMinorUnits: pence, CurrencyCode: "GBP"}
+}
+
+func TestParse(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    Money
+		wantErr bool
+	}{
+		{name: "pounds and pence", input: "12.34", want: gbp(1234)},
+		{name: "pounds and pence, odd pence", input: "12.35", want: gbp(1235)},
+		{name: "negative pence only", input: "-0.05", want: gbp(-5)},
+		{name: "no pence", input: "12", want: gbp(1200)},
+		{name: "one digit of pence", input: "12.3", want: gbp(1230)},
+		{name: "comma separator", input: "1,000", want: gbp(100000)},
+		{name: "pound sign", input: "£1", want: gbp(100)},
+		{name: "pound sign and comma", input: "£1,000", want: gbp(100000)},
+
+		{name: "empty string", input: "", wantErr: true},
+		{name: "letters", input: "abc", wantErr: true},
+		{name: "three digits of pence", input: "1.234", wantErr: true},
+		{name: "two decimal points", input: "1.2.3", wantErr: true},
 	}
-	gotPointer, err := Parse(input)
 
-	if err != nil {
-		t.Fatal("Expected err to be nil")
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := Parse(tt.input)
 
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("Parse(%q) error = nil, want an error", tt.input)
+				}
+				if got != nil {
+					t.Fatalf("Parse(%q) = %v, want nil", tt.input, *got)
+				}
+				return
+			}
 
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
+			if err != nil {
+				t.Fatalf("Parse(%q) unexpected error: %v", tt.input, err)
+			}
+			if got == nil {
+				t.Fatalf("Parse(%q) = nil, want %v", tt.input, tt.want)
+			}
+			if *got != tt.want {
+				t.Errorf("Parse(%q) = %+v, want %+v", tt.input, *got, tt.want)
+			}
+		})
 	}
 }
 
-func TestParse_12Point35IsReturnedAs1235GBP(t *testing.T) {
-	input := "12.35"
-	expect := Money{
-		ValueMinorUnits: 1235,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatal("Expected err to be nil")
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
+func TestString(t *testing.T) {
+	tests := []struct {
+		name  string
+		money Money
+		want  string
+	}{
+		{name: "pounds and pence", money: gbp(1234), want: "£12.34"},
+		{name: "pounds and pence, odd pence", money: gbp(1235), want: "£12.35"},
+		{name: "negative pence only", money: gbp(-5), want: "-£0.05"},
+		{name: "thousands separator", money: gbp(123456), want: "£1,234.56"},
 	}
 
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.money.String(); got != tt.want {
+				t.Errorf("%+v.String() = %q, want %q", tt.money, got, tt.want)
+			}
+		})
 	}
 }
 
-func TestParse_NegativeZeroPointZeroPoint_ReturnedCorrectly(t *testing.T) {
-	input := "-0.05"
-	expect := Money{
-		ValueMinorUnits: -5,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatalf("Expected err to be nil: %v", err)
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
+func TestAdd(t *testing.T) {
+	tests := []struct {
+		name    string
+		a, b    Money
+		want    Money
+		wantErr bool
+	}{
+		{name: "same currency", a: gbp(100), b: gbp(200), want: gbp(300)},
+		{
+			name:    "mismatched currency",
+			a:       gbp(100),
+			b:       Money{ValueMinorUnits: 200, CurrencyCode: "USD"},
+			wantErr: true,
+		},
 	}
 
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
-	}
-}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.a.Add(tt.b)
 
-func TestParse_NoPenceComponent_ReturnedCorrectly(t *testing.T) {
-	input := "12"
-	expect := Money{
-		ValueMinorUnits: 1200,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("%+v.Add(%+v) error = nil, want an error", tt.a, tt.b)
+				}
+				if got != nil {
+					t.Fatalf("%+v.Add(%+v) = %+v, want nil", tt.a, tt.b, *got)
+				}
+				return
+			}
 
-	if err != nil {
-		t.Fatal("Expected err to be nil")
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
+			if err != nil {
+				t.Fatalf("%+v.Add(%+v) unexpected error: %v", tt.a, tt.b, err)
+			}
+			if got == nil {
+				t.Fatalf("%+v.Add(%+v) = nil, want %+v", tt.a, tt.b, tt.want)
+			}
+			if *got != tt.want {
+				t.Errorf("%+v.Add(%+v) = %+v, want %+v", tt.a, tt.b, *got, tt.want)
+			}
+		})
 	}
 }
 
-func TestParse_NoUnitPenceComponent_ReturnedCorrectly(t *testing.T) {
-	input := "12.3"
-	expect := Money{
-		ValueMinorUnits: 1230,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatal("Expected err to be nil")
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, got.ValueMinorUnits)
+func TestSub(t *testing.T) {
+	tests := []struct {
+		name    string
+		a, b    Money
+		want    Money
+		wantErr bool
+	}{
+		{name: "result goes negative", a: gbp(100), b: gbp(200), want: gbp(-100)},
+		{
+			name:    "mismatched currency",
+			a:       gbp(100),
+			b:       Money{ValueMinorUnits: 200, CurrencyCode: "USD"},
+			wantErr: true,
+		},
 	}
 
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, got.CurrencyCode)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.a.Sub(tt.b)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("%+v.Sub(%+v) error = nil, want an error", tt.a, tt.b)
+				}
+				if got != nil {
+					t.Fatalf("%+v.Sub(%+v) = %+v, want nil", tt.a, tt.b, *got)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("%+v.Sub(%+v) unexpected error: %v", tt.a, tt.b, err)
+			}
+			if got == nil {
+				t.Fatalf("%+v.Sub(%+v) = nil, want %+v", tt.a, tt.b, tt.want)
+			}
+			if *got != tt.want {
+				t.Errorf("%+v.Sub(%+v) = %+v, want %+v", tt.a, tt.b, *got, tt.want)
+			}
+		})
 	}
-}
-
-func TestParse_CommasParsed_ReturnedCorrectly(t *testing.T) {
-	input := "1,000"
-	expect := Money{
-		ValueMinorUnits: 100000,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatalf("Expected err to be nil: %v", err)
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
-	}
-}
-
-func TestParse_PoundSignParsed_ReturnedCorrectly(t *testing.T) {
-	input := "£1"
-	expect := Money{
-		ValueMinorUnits: 100,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatalf("Expected err to be nil %v", err)
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
-	}
-}
-
-func TestParse_PoundSignAndCommasParsed_ReturnedCorrectly(t *testing.T) {
-	input := "£1,000"
-	expect := Money{
-		ValueMinorUnits: 100000,
-		CurrencyCode:    "GBP",
-	}
-	gotPointer, err := Parse(input)
-
-	if err != nil {
-		t.Fatalf("Expected err to be nil %v", err)
-	}
-
-	if gotPointer == nil {
-		t.Fatal("Expected gotPointer not to be nil")
-	}
-
-	got := *gotPointer
-
-	if got.ValueMinorUnits != expect.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expect.ValueMinorUnits, expect.CurrencyCode)
-	}
-
-	if got.CurrencyCode != expect.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expect.CurrencyCode, expect.CurrencyCode)
-	}
-}
-
-func TestParse_EmptyString_ReturnsError(t *testing.T) {
-	input := ""
-
-	gotPointer, err := Parse(input)
-
-	if err == nil {
-		t.Fatal("Expected err not to be nil")
-	}
-
-	if gotPointer != nil {
-		t.Fatal("Expected to get nil, but got some value")
-	}
-
-}
-
-func TestParse_Letters_ReturnsError(t *testing.T) {
-	input := "abc"
-
-	gotPointer, err := Parse(input)
-
-	if err == nil {
-		t.Fatal("Expected err not to be nil")
-	}
-
-	if gotPointer != nil {
-		t.Fatal("Expected to get nil, but got some value")
-	}
-
-}
-
-func TestParse_TooManyNumbersAfterDecimaml_ReturnsError(t *testing.T) {
-	input := "1.234"
-
-	gotPointer, err := Parse(input)
-
-	if err == nil {
-		t.Fatal("Expected err not to be nil")
-	}
-
-	if gotPointer != nil {
-		t.Fatal("Expected to get nil, but got some value")
-	}
-
-}
-
-func TestParse_TooManyDecimals_ReturnsError(t *testing.T) {
-	input := "1.2.3"
-
-	gotPointer, err := Parse(input)
-
-	if err == nil {
-		t.Fatal("Expected err not to be nil")
-	}
-
-	if gotPointer != nil {
-		t.Fatal("Expected to get nil, but got some value")
-	}
-
-}
-
-func TestString_1234_ReturnsCorrectly(t *testing.T) {
-	m := Money{
-		ValueMinorUnits: 1234,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := "£12.34"
-	result := m.String()
-
-	if expected != result {
-		t.Fatalf("Expected %v, Got %v", expected, result)
-	}
-}
-
-func TestString_1235_ReturnsCorrectly(t *testing.T) {
-	m := Money{
-		ValueMinorUnits: 1235,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := "£12.35"
-	result := m.String()
-
-	if expected != result {
-		t.Fatalf("Expected %v, Got %v", expected, result)
-	}
-}
-
-func TestString_Negative_ReturnsCorrectly(t *testing.T) {
-	m := Money{
-		ValueMinorUnits: -5,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := "-£0.05"
-	result := m.String()
-
-	if expected != result {
-		t.Fatalf("Expected %v, Got %v", expected, result)
-	}
-}
-
-func TestString_Commas_ReturnsCorrectly(t *testing.T) {
-	m := Money{
-		ValueMinorUnits: 123456,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := "£1,234.56"
-	result := m.String()
-
-	if expected != result {
-		t.Fatalf("Expected %v, Got %v", expected, result)
-	}
-}
-
-func TestAdd_MismatchedCurrency_ShouldError(t *testing.T) {
-	m1 := Money{
-		ValueMinorUnits: 100,
-		CurrencyCode:    "GBP",
-	}
-
-	m2 := Money{
-		ValueMinorUnits: 200,
-		CurrencyCode:    "USD",
-	}
-
-	result, err := m1.Add(m2)
-
-	if err == nil {
-		t.Fatal("Expected to get an error")
-	}
-
-	if result != nil {
-		t.Fatal("Expected to get nil result")
-	}
-
-}
-
-func TestAdd_ValidCriteria_ReturnCorrectly(t *testing.T) {
-	m1 := Money{
-		ValueMinorUnits: 100,
-		CurrencyCode:    "GBP",
-	}
-
-	m2 := Money{
-		ValueMinorUnits: 200,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := Money{
-		ValueMinorUnits: 300,
-		CurrencyCode:    "GBP",
-	}
-
-	result, err := m1.Add(m2)
-
-	if err != nil {
-		t.Fatalf("Expected no error but got %v", err)
-	}
-
-	if result == nil {
-		t.Fatal("Did not expect nil result")
-	}
-
-	got := *result
-
-	if got.CurrencyCode != expected.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expected.CurrencyCode, got.CurrencyCode)
-	}
-
-	if got.ValueMinorUnits != expected.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expected.ValueMinorUnits, got.ValueMinorUnits)
-	}
-
-}
-
-func TestSub_MismatchedCurrency_ShouldError(t *testing.T) {
-	m1 := Money{
-		ValueMinorUnits: 100,
-		CurrencyCode:    "GBP",
-	}
-
-	m2 := Money{
-		ValueMinorUnits: 200,
-		CurrencyCode:    "USD",
-	}
-
-	result, err := m1.Sub(m2)
-
-	if err == nil {
-		t.Fatal("Expected to get an error")
-	}
-
-	if result != nil {
-		t.Fatal("Expected to get nil result")
-	}
-
-}
-
-func TestSub_ValidCriteria_ReturnCorrectly(t *testing.T) {
-	m1 := Money{
-		ValueMinorUnits: 100,
-		CurrencyCode:    "GBP",
-	}
-
-	m2 := Money{
-		ValueMinorUnits: 200,
-		CurrencyCode:    "GBP",
-	}
-
-	expected := Money{
-		ValueMinorUnits: -100,
-		CurrencyCode:    "GBP",
-	}
-
-	result, err := m1.Sub(m2)
-
-	if err != nil {
-		t.Fatalf("Expected no error but got %v", err)
-	}
-
-	if result == nil {
-		t.Fatal("Did not expect nil result")
-	}
-
-	got := *result
-
-	if got.CurrencyCode != expected.CurrencyCode {
-		t.Fatalf("Expected %v, got %v", expected.CurrencyCode, got.CurrencyCode)
-	}
-
-	if got.ValueMinorUnits != expected.ValueMinorUnits {
-		t.Fatalf("Expected %v, got %v", expected.ValueMinorUnits, got.ValueMinorUnits)
-	}
-
 }

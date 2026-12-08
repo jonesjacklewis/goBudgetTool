@@ -1,4 +1,4 @@
-package budget
+package main
 
 import "fmt"
 

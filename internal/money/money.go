@@ -28,7 +28,7 @@ func isDigits(s string) bool {
 }
 
 // Parse parses a string representation of a monetary amount and returns a Money instance.
-func Parse(amount string) (*Money, error) {
+func Parse(amount string) (Money, error) {
 	strippedAmount := strings.ReplaceAll(amount, "£", "")
 	strippedAmount = strings.ReplaceAll(strippedAmount, ",", "")
 	isNegative := strings.HasPrefix(strippedAmount, "-")
@@ -38,13 +38,13 @@ func Parse(amount string) (*Money, error) {
 	parts := strings.Split(strippedAmount, ".")
 
 	if len(parts) > 2 {
-		return nil, fmt.Errorf("%s contains more than one '.'", amount)
+		return Money{}, fmt.Errorf("%s contains more than one '.'", amount)
 	}
 
 	poundPart := parts[0]
 
 	if !isDigits(poundPart) {
-		return nil, fmt.Errorf("%s can only include digits, £, ., and -", amount)
+		return Money{}, fmt.Errorf("%s can only include digits, £, ., and -", amount)
 	}
 
 	pencePart := "00"
@@ -54,11 +54,11 @@ func Parse(amount string) (*Money, error) {
 	}
 
 	if !isDigits(pencePart) {
-		return nil, fmt.Errorf("%s can only include digits, £, ., and -", amount)
+		return Money{}, fmt.Errorf("%s can only include digits, £, ., and -", amount)
 	}
 
 	if len(pencePart) > 2 {
-		return nil, fmt.Errorf("%s contains too many digits after the decimal", amount)
+		return Money{}, fmt.Errorf("%s contains too many digits after the decimal", amount)
 	}
 
 	if len(pencePart) == 1 {
@@ -68,13 +68,13 @@ func Parse(amount string) (*Money, error) {
 	poundInt, err := strconv.ParseInt(poundPart, 10, 64)
 
 	if err != nil {
-		return nil, fmt.Errorf("%s contains invalid digits", amount)
+		return Money{}, fmt.Errorf("%s contains invalid digits", amount)
 	}
 
 	penceInt, err := strconv.ParseInt(pencePart, 10, 64)
 
 	if err != nil {
-		return nil, fmt.Errorf("%s contains invalid digits", amount)
+		return Money{}, fmt.Errorf("%s contains invalid digits", amount)
 	}
 
 	minorValue := (poundInt * 100) + penceInt
@@ -83,7 +83,7 @@ func Parse(amount string) (*Money, error) {
 		minorValue *= -1
 	}
 
-	return &Money{
+	return Money{
 		ValueMinorUnits: minorValue,
 		CurrencyCode:    "GBP",
 	}, nil
@@ -124,24 +124,24 @@ func (m Money) String() string {
 }
 
 // Add adds two Money instances with the same currency code and returns the result.
-func (m Money) Add(other Money) (*Money, error) {
+func (m Money) Add(other Money) (Money, error) {
 	if m.CurrencyCode != other.CurrencyCode {
-		return nil, fmt.Errorf("Cannot add %v and %v", m.CurrencyCode, other.CurrencyCode)
+		return Money{}, fmt.Errorf("Cannot add %v and %v", m.CurrencyCode, other.CurrencyCode)
 	}
 
-	return &Money{
+	return Money{
 		ValueMinorUnits: m.ValueMinorUnits + other.ValueMinorUnits,
 		CurrencyCode:    m.CurrencyCode,
 	}, nil
 }
 
 // Sub subtracts another Money instance from the current one, ensuring the same currency code.
-func (m Money) Sub(other Money) (*Money, error) {
+func (m Money) Sub(other Money) (Money, error) {
 	if m.CurrencyCode != other.CurrencyCode {
-		return nil, fmt.Errorf("Cannot subtract %v and %v", m.CurrencyCode, other.CurrencyCode)
+		return Money{}, fmt.Errorf("Cannot subtract %v and %v", m.CurrencyCode, other.CurrencyCode)
 	}
 
-	return &Money{
+	return Money{
 		ValueMinorUnits: m.ValueMinorUnits - other.ValueMinorUnits,
 		CurrencyCode:    m.CurrencyCode,
 	}, nil

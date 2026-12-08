@@ -37,20 +37,16 @@ func TestParse(t *testing.T) {
 				if err == nil {
 					t.Fatalf("Parse(%q) error = nil, want an error", tt.input)
 				}
-				if got != nil {
-					t.Fatalf("Parse(%q) = %v, want nil", tt.input, *got)
-				}
+
 				return
 			}
 
 			if err != nil {
 				t.Fatalf("Parse(%q) unexpected error: %v", tt.input, err)
 			}
-			if got == nil {
-				t.Fatalf("Parse(%q) = nil, want %v", tt.input, tt.want)
-			}
-			if *got != tt.want {
-				t.Errorf("Parse(%q) = %+v, want %+v", tt.input, *got, tt.want)
+
+			if got != tt.want {
+				t.Errorf("Parse(%q) = %+v, want %+v", tt.input, got, tt.want)
 			}
 		})
 	}
@@ -101,20 +97,16 @@ func TestAdd(t *testing.T) {
 				if err == nil {
 					t.Fatalf("%+v.Add(%+v) error = nil, want an error", tt.a, tt.b)
 				}
-				if got != nil {
-					t.Fatalf("%+v.Add(%+v) = %+v, want nil", tt.a, tt.b, *got)
-				}
+
 				return
 			}
 
 			if err != nil {
 				t.Fatalf("%+v.Add(%+v) unexpected error: %v", tt.a, tt.b, err)
 			}
-			if got == nil {
-				t.Fatalf("%+v.Add(%+v) = nil, want %+v", tt.a, tt.b, tt.want)
-			}
-			if *got != tt.want {
-				t.Errorf("%+v.Add(%+v) = %+v, want %+v", tt.a, tt.b, *got, tt.want)
+
+			if got != tt.want {
+				t.Errorf("%+v.Add(%+v) = %+v, want %+v", tt.a, tt.b, got, tt.want)
 			}
 		})
 	}
@@ -144,20 +136,16 @@ func TestSub(t *testing.T) {
 				if err == nil {
 					t.Fatalf("%+v.Sub(%+v) error = nil, want an error", tt.a, tt.b)
 				}
-				if got != nil {
-					t.Fatalf("%+v.Sub(%+v) = %+v, want nil", tt.a, tt.b, *got)
-				}
+
 				return
 			}
 
 			if err != nil {
 				t.Fatalf("%+v.Sub(%+v) unexpected error: %v", tt.a, tt.b, err)
 			}
-			if got == nil {
-				t.Fatalf("%+v.Sub(%+v) = nil, want %+v", tt.a, tt.b, tt.want)
-			}
-			if *got != tt.want {
-				t.Errorf("%+v.Sub(%+v) = %+v, want %+v", tt.a, tt.b, *got, tt.want)
+
+			if got != tt.want {
+				t.Errorf("%+v.Sub(%+v) = %+v, want %+v", tt.a, tt.b, got, tt.want)
 			}
 		})
 	}

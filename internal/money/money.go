@@ -34,40 +34,6 @@ func isDigits(s string) bool {
 	return true
 }
 
-func ParseOld(amount string) (*Money, error) {
-
-	strippedAmount := amount
-
-	if strings.HasPrefix(amount, "£") {
-		strippedAmount = strings.Replace(amount, "£", "", 1)
-	}
-
-	if strings.Contains(strippedAmount, "£") {
-		return nil, fmt.Errorf("%s contains too many £ signs", amount)
-	}
-
-	strippedAmount = strings.ReplaceAll(strippedAmount, ",", "")
-
-	floatAmountMajor, err := strconv.ParseFloat(strippedAmount, 64)
-
-	if err != nil {
-		return nil, err
-	}
-
-	floatAmountMinor := floatAmountMajor * 100
-
-	if !isWhole(floatAmountMinor) {
-		return nil, fmt.Errorf("%s does not contain a whole number of pence", amount)
-	}
-
-	intAmount := int64(floatAmountMinor)
-
-	return &Money{
-		ValueMinorUnits: intAmount,
-		CurrencyCode:    "GBP",
-	}, nil
-}
-
 func Parse(amount string) (*Money, error) {
 	strippedAmount := strings.ReplaceAll(amount, "£", "")
 	strippedAmount = strings.ReplaceAll(strippedAmount, ",", "")

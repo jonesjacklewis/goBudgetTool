@@ -9,6 +9,7 @@ import (
 	"golang.org/x/text/message"
 )
 
+// Money represents a monetary value with a currency code.
 type Money struct {
 	ValueMinorUnits int64  `json:"value_minor_units"`
 	CurrencyCode    string `json:"currency_code"`
@@ -26,6 +27,7 @@ func isDigits(s string) bool {
 	return true
 }
 
+// Parse parses a string representation of a monetary amount and returns a Money instance.
 func Parse(amount string) (*Money, error) {
 	strippedAmount := strings.ReplaceAll(amount, "£", "")
 	strippedAmount = strings.ReplaceAll(strippedAmount, ",", "")
@@ -88,6 +90,7 @@ func Parse(amount string) (*Money, error) {
 
 }
 
+// String returns the string representation of the Money instance in the format "£X.XX".
 func (m Money) String() string {
 	isNegative := m.ValueMinorUnits < 0
 	absValue := m.ValueMinorUnits
@@ -120,6 +123,7 @@ func (m Money) String() string {
 	return sb.String()
 }
 
+// Add adds two Money instances with the same currency code and returns the result.
 func (m Money) Add(other Money) (*Money, error) {
 	if m.CurrencyCode != other.CurrencyCode {
 		return nil, fmt.Errorf("Cannot add %v and %v", m.CurrencyCode, other.CurrencyCode)
@@ -131,6 +135,7 @@ func (m Money) Add(other Money) (*Money, error) {
 	}, nil
 }
 
+// Sub subtracts another Money instance from the current one, ensuring the same currency code.
 func (m Money) Sub(other Money) (*Money, error) {
 	if m.CurrencyCode != other.CurrencyCode {
 		return nil, fmt.Errorf("Cannot subtract %v and %v", m.CurrencyCode, other.CurrencyCode)

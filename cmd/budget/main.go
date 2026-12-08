@@ -1,7 +1,8 @@
 package main
 
-import "fmt"
+import "github.com/jonesjacklewis/goBudgetTool/internal/utils"
 
 func main() {
-	fmt.Println("Hello World")
+	message := utils.GetMessageString()
+	println(message)
 }

@@ -2,6 +2,7 @@ package money
 
 import (
 	"fmt"
+	"math"
 	"sync"
 	"testing"
 )
@@ -247,4 +248,37 @@ func TestStringConcurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// FuzzStringParse checks that formatting any amount with String and parsing
+// the result with Parse gives back the same Money.
+//
+// math.MinInt64 is skipped: Parse only accepts the symmetric range
+// -MaxInt64..MaxInt64, and String cannot negate MinInt64.
+func FuzzStringParse(f *testing.F) {
+	seeds := []int64{
+		0, 5, -5, 99, 100, 1230, 1234, -1234,
+		100000, 123456, 100000000,
+		math.MaxInt64, -math.MaxInt64,
+	}
+	for _, s := range seeds {
+		f.Add(s)
+	}
+
+	f.Fuzz(func(t *testing.T, pence int64) {
+		if pence == math.MinInt64 {
+			t.Skip("outside the range Parse accepts")
+		}
+
+		want := mustGBP(pence)
+		formatted := want.String()
+
+		got, err := Parse(formatted)
+		if err != nil {
+			t.Fatalf("Parse(%q) unexpected error: %v (from %d pence)", formatted, err, pence)
+		}
+		if got != want {
+			t.Fatalf("Parse(%q) = %+v, want %+v", formatted, got, want)
+		}
+	})
 }

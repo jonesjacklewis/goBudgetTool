@@ -282,3 +282,40 @@ func FuzzStringParse(f *testing.F) {
 		}
 	})
 }
+
+// FuzzParse checks that parsing any valid string and then formatting it with String
+// gives back a string that can be parsed to the same Money value.
+func FuzzParse(f *testing.F) {
+
+	valid := []string{
+		"12.34", "-£5", "£-5", ".5", "5.", "12,34,567", "0500", " 5 ", "92233720368547758.07",
+	}
+	invalid := []string{
+		"1..2", ",500", "1.0,5", "5£", "92233720368547758.08", "",
+	}
+
+	for _, s := range valid {
+		f.Add(s)
+	}
+
+	for _, s := range invalid {
+		f.Add(s)
+	}
+
+	f.Fuzz(func(t *testing.T, amount string) {
+		value, err := Parse(amount)
+
+		if err != nil {
+			return
+		}
+
+		formatted := value.String()
+		got, err := Parse(formatted)
+		if err != nil {
+			t.Fatalf("Parse(%q) unexpected error: %v", formatted, err)
+		}
+		if got != value {
+			t.Fatalf("Parse(%q) = %+v, want %+v", formatted, got, value)
+		}
+	})
+}

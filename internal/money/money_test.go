@@ -75,12 +75,25 @@ func TestParse(t *testing.T) {
 		{name: "one digit of pence", input: "12.3", want: mustGBP(1230)},
 		{name: "comma separator", input: "1,000", want: mustGBP(100000)},
 		{name: "pound sign", input: "£1", want: mustGBP(100)},
+		{name: "negative pound sign", input: "-£1", want: mustGBP(-100)},
+		{name: "pound sign negative", input: "£-1", want: mustGBP(-100)},
 		{name: "pound sign and comma", input: "£1,234.56", want: mustGBP(123456)},
-
+		{name: "just pounds", input: "5.", want: mustGBP(500)},
+		{name: "with spacing", input: "    5.", want: mustGBP(500)},
+		{name: "too many £ signs", input: "££1,234.56", wantErr: true},
+		{name: "too many - signs", input: "-£-1,234.56", wantErr: true},
+		{name: "too many - signs", input: "--1,234.56", wantErr: true},
 		{name: "empty string", input: "", wantErr: true},
 		{name: "letters", input: "abc", wantErr: true},
 		{name: "three digits of pence", input: "1.234", wantErr: true},
 		{name: "two decimal points", input: "1.2.3", wantErr: true},
+		{name: "overflow test", input: "92233720368547758.08", wantErr: true},
+		{name: "odd commas fail", input: ",,5", wantErr: true},
+		{name: "odd commas fail 2", input: "1,,000", wantErr: true},
+		{name: "odd commas fail 3", input: "500,", wantErr: true},
+		{name: "comma after decimal should fail", input: "1.0,5", wantErr: true},
+		{name: "too many decimal", input: "1..2", wantErr: true},
+		{name: "too many decimal 2", input: "5..", wantErr: true},
 	}
 
 	for _, tt := range tests {

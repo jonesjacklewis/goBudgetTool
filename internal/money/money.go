@@ -59,62 +59,117 @@ func isDigits(s string) bool {
 }
 
 // Parse parses a string representation of a monetary amount and returns a Money instance.
+// Rules:
+// - The amount may include a currency symbol (£) and a negative sign (-).
+// - The amount may include commas as thousand separators.
+// - The amount may have at most one decimal point.
+// - The amount must have at most two digits after the decimal point.
+// - The amount must not result in a negative value after parsing.
+// - The amount must only include digits, £, ., ',', and -.
 func Parse(amount string) (Money, error) {
-	strippedAmount := strings.ReplaceAll(amount, "£", "")
-	strippedAmount = strings.ReplaceAll(strippedAmount, ",", "")
-	isNegative := strings.HasPrefix(strippedAmount, "-")
 
-	strippedAmount = strings.ReplaceAll(strippedAmount, "-", "")
+	strippedAmount := strings.TrimSpace(amount)
+	isNegative := false
 
-	parts := strings.Split(strippedAmount, ".")
+	if strippedAmount == "" {
+		return Money{}, fmt.Errorf("empty amount")
+	}
+
+	// -£, £, £-
+	if strings.HasPrefix(strippedAmount, "-£") || strings.HasPrefix(strippedAmount, "£-") {
+		strippedAmount = strings.TrimPrefix(strippedAmount, "-£")
+		strippedAmount = strings.TrimPrefix(strippedAmount, "£-")
+		isNegative = true
+	} else if afterStrippingPound, ok := strings.CutPrefix(strippedAmount, "£"); ok {
+		strippedAmount = afterStrippingPound
+	} else if afterStrippingNegative, ok0 := strings.CutPrefix(strippedAmount, "-"); ok0 {
+		strippedAmount = afterStrippingNegative
+		isNegative = true
+	}
+
+	if strings.Contains(strippedAmount, "£") || strings.Contains(strippedAmount, "-") {
+		return Money{}, fmt.Errorf("%s contains misplaced currency symbol or negative sign", amount)
+	}
+
+	var parts []string
+
+	if strings.Count(strippedAmount, ".") > 1 {
+		return Money{}, fmt.Errorf("%s contains more than one '.'", amount)
+	}
+
+	for part := range strings.SplitSeq(strippedAmount, ".") {
+		if strings.TrimSpace(part) != "" {
+			parts = append(parts, part)
+		}
+	}
+
+	var majorPartString string
+	var minorUnitPart string
 
 	if len(parts) > 2 {
 		return Money{}, fmt.Errorf("%s contains more than one '.'", amount)
 	}
 
-	majorPart := parts[0]
-
-	if !isDigits(majorPart) {
-		return Money{}, fmt.Errorf("%s can only include digits, £, ., and -", amount)
-	}
-
-	minorUnitPart := "00"
-
 	if len(parts) == 2 {
+		majorPartString = parts[0]
 		minorUnitPart = parts[1]
 	}
 
+	if len(parts) == 1 {
+		if strings.HasPrefix(strippedAmount, ".") {
+			majorPartString = "0"
+			minorUnitPart = strings.TrimPrefix(strippedAmount, ".")
+		} else {
+			majorPartString = parts[0]
+			minorUnitPart = "00"
+		}
+
+	}
+
+	majorPartSlice := strings.SplitSeq(majorPartString, ",")
+
+	for part := range majorPartSlice {
+		if !isDigits(part) {
+			return Money{}, fmt.Errorf("%s can only include digits, £, ., ',', and -", amount)
+		}
+	}
+
 	if !isDigits(minorUnitPart) {
-		return Money{}, fmt.Errorf("%s can only include digits, £, ., and -", amount)
+		return Money{}, fmt.Errorf("%s can only include digits, £, ., ',', and -", amount)
+	}
+
+	majorPartString = strings.ReplaceAll(majorPartString, ",", "")
+
+	majorPartInt, err := strconv.ParseInt(majorPartString, 10, 64)
+
+	if err != nil {
+		return Money{}, fmt.Errorf("%s contains invalid major part, %w", amount, err)
 	}
 
 	if len(minorUnitPart) > 2 {
-		return Money{}, fmt.Errorf("%s contains too many digits after the decimal", amount)
+		return Money{}, fmt.Errorf("%s contains invalid minor part", amount)
 	}
 
 	if len(minorUnitPart) == 1 {
-		minorUnitPart += "0"
-	}
-
-	majorInt, err := strconv.ParseInt(majorPart, 10, 64)
-
-	if err != nil {
-		return Money{}, fmt.Errorf("%s contains invalid digits", amount)
+		minorUnitPart = minorUnitPart + "0"
 	}
 
 	minorUnitInt, err := strconv.ParseInt(minorUnitPart, 10, 64)
-
 	if err != nil {
-		return Money{}, fmt.Errorf("%s contains invalid digits", amount)
+		return Money{}, fmt.Errorf("%s contains invalid minor part, %w", amount, err)
 	}
 
-	minorValue := (majorInt * 100) + minorUnitInt
+	valueMinorUnits := majorPartInt*100 + minorUnitInt
+
+	if valueMinorUnits < 0 {
+		return Money{}, fmt.Errorf("%s results in negative value", amount)
+	}
 
 	if isNegative {
-		minorValue *= -1
+		valueMinorUnits = -valueMinorUnits
 	}
 
-	return New(minorValue, "GBP")
+	return New(valueMinorUnits, "GBP")
 }
 
 // String returns the string representation of the Money instance in the format "<currency symbol><major>.<minor>". For example, "£12.34".

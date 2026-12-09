@@ -94,6 +94,12 @@ func TestParse(t *testing.T) {
 		{name: "comma after decimal should fail", input: "1.0,5", wantErr: true},
 		{name: "too many decimal", input: "1..2", wantErr: true},
 		{name: "too many decimal 2", input: "5..", wantErr: true},
+		{name: "largest amount", input: "92233720368547758.07", want: mustGBP(9223372036854775807)},
+		{name: "one penny over largest", input: "92233720368547758.08", wantErr: true},
+		{name: "overflow wraps to small positive", input: "922337203685477581", wantErr: true},
+		{name: "overflow wraps to small positive 2", input: "184467440737095517.00", wantErr: true},
+		{name: "most negative amount", input: "-92233720368547758.07", want: mustGBP(-9223372036854775807)},
+		{name: "one penny below most negative", input: "-92233720368547758.08", wantErr: true},
 	}
 
 	for _, tt := range tests {

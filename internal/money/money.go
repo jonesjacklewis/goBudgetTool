@@ -2,6 +2,7 @@ package money
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -166,11 +167,11 @@ func Parse(amount string) (Money, error) {
 		return Money{}, fmt.Errorf("parse %q: invalid pence: %w", amount, err)
 	}
 
-	valueMinorUnits := majorPartInt*100 + minorUnitInt
-
-	if valueMinorUnits < 0 {
-		return Money{}, fmt.Errorf("parse %q: amount out of range", amount)
+	if majorPartInt > (math.MaxInt64-minorUnitInt)/100 {
+		return Money{}, fmt.Errorf("parse %q: would cause an overflow", amount)
 	}
+
+	valueMinorUnits := majorPartInt*100 + minorUnitInt
 
 	if isNegative {
 		valueMinorUnits = -valueMinorUnits

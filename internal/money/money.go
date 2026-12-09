@@ -58,21 +58,28 @@ func isDigits(s string) bool {
 	return true
 }
 
-// Parse parses a string representation of a monetary amount and returns a Money instance.
+// Parse parses a GBP amount such as "£1,234.56" or "-0.05" and returns it as Money.
+//
 // Rules:
-// - The amount may include a currency symbol (£) and a negative sign (-).
-// - The amount may include commas as thousand separators.
-// - The amount may have at most one decimal point.
-// - The amount must have at most two digits after the decimal point.
-// - The amount must not result in a negative value after parsing.
-// - The amount must only include digits, £, ., ',', and -.
+//   - Leading and trailing spaces are ignored.
+//   - The amount may start with an optional minus sign and an optional £,
+//     in either order ("-£5" and "£-5" are both -£5.00). A minus sign or £
+//     anywhere else is an error.
+//   - There may be at most one decimal point, with at most two digits after
+//     it. Either side may be empty (".5" is £0.50, "5." is £5.00), but there
+//     must be at least one digit.
+//   - Commas may appear before the decimal point in any grouping
+//     ("1,000", "12,34,567"), but not at the start or end of that part,
+//     next to each other, or after the decimal point.
+//   - Leading zeros are allowed ("0500" is £500.00).
+//   - The amount must fit in an int64 number of pence.
 func Parse(amount string) (Money, error) {
 
 	strippedAmount := strings.TrimSpace(amount)
 	isNegative := false
 
 	if strippedAmount == "" {
-		return Money{}, fmt.Errorf("empty amount")
+		return Money{}, fmt.Errorf("parse %q: empty amount", amount)
 	}
 
 	// -£, £, £-
@@ -82,19 +89,19 @@ func Parse(amount string) (Money, error) {
 		isNegative = true
 	} else if afterStrippingPound, ok := strings.CutPrefix(strippedAmount, "£"); ok {
 		strippedAmount = afterStrippingPound
-	} else if afterStrippingNegative, ok0 := strings.CutPrefix(strippedAmount, "-"); ok0 {
+	} else if afterStrippingNegative, ok := strings.CutPrefix(strippedAmount, "-"); ok {
 		strippedAmount = afterStrippingNegative
 		isNegative = true
 	}
 
 	if strings.Contains(strippedAmount, "£") || strings.Contains(strippedAmount, "-") {
-		return Money{}, fmt.Errorf("%s contains misplaced currency symbol or negative sign", amount)
+		return Money{}, fmt.Errorf("parse %q: misplaced £ or minus sign", amount)
 	}
 
 	var parts []string
 
 	if strings.Count(strippedAmount, ".") > 1 {
-		return Money{}, fmt.Errorf("%s contains more than one '.'", amount)
+		return Money{}, fmt.Errorf("parse %q: more than one decimal point", amount)
 	}
 
 	for part := range strings.SplitSeq(strippedAmount, ".") {
@@ -107,7 +114,7 @@ func Parse(amount string) (Money, error) {
 	var minorUnitPart string
 
 	if len(parts) > 2 {
-		return Money{}, fmt.Errorf("%s contains more than one '.'", amount)
+		return Money{}, fmt.Errorf("parse %q: more than one decimal point", amount)
 	}
 
 	if len(parts) == 2 {
@@ -130,12 +137,12 @@ func Parse(amount string) (Money, error) {
 
 	for part := range majorPartSlice {
 		if !isDigits(part) {
-			return Money{}, fmt.Errorf("%s can only include digits, £, ., ',', and -", amount)
+			return Money{}, fmt.Errorf("parse %q: invalid characters or comma placement", amount)
 		}
 	}
 
 	if !isDigits(minorUnitPart) {
-		return Money{}, fmt.Errorf("%s can only include digits, £, ., ',', and -", amount)
+		return Money{}, fmt.Errorf("parse %q: invalid characters or comma placement", amount)
 	}
 
 	majorPartString = strings.ReplaceAll(majorPartString, ",", "")
@@ -143,11 +150,11 @@ func Parse(amount string) (Money, error) {
 	majorPartInt, err := strconv.ParseInt(majorPartString, 10, 64)
 
 	if err != nil {
-		return Money{}, fmt.Errorf("%s contains invalid major part, %w", amount, err)
+		return Money{}, fmt.Errorf("parse %q: invalid pounds: %w", amount, err)
 	}
 
 	if len(minorUnitPart) > 2 {
-		return Money{}, fmt.Errorf("%s contains invalid minor part", amount)
+		return Money{}, fmt.Errorf("parse %q: more than two digits after the decimal point", amount)
 	}
 
 	if len(minorUnitPart) == 1 {
@@ -156,13 +163,13 @@ func Parse(amount string) (Money, error) {
 
 	minorUnitInt, err := strconv.ParseInt(minorUnitPart, 10, 64)
 	if err != nil {
-		return Money{}, fmt.Errorf("%s contains invalid minor part, %w", amount, err)
+		return Money{}, fmt.Errorf("parse %q: invalid pence: %w", amount, err)
 	}
 
 	valueMinorUnits := majorPartInt*100 + minorUnitInt
 
 	if valueMinorUnits < 0 {
-		return Money{}, fmt.Errorf("%s results in negative value", amount)
+		return Money{}, fmt.Errorf("parse %q: amount out of range", amount)
 	}
 
 	if isNegative {
